@@ -834,7 +834,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        k = w / 1920f;
+        // Fit the 1920x1080 design inside the actual display; do not scale by width alone.
+        k = Math.min(w / 1920f, h / 1080f);
         art.setSize(w, h);
         kit = new GlassKit(getContext(), art, k);
         marqueeP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1086,7 +1087,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Frost.frame(this);   // selections glide (Frost.plate)
         long now = SystemClock.uptimeMillis();
         if (kit != null && nk != null) {
+            c.save();
+            c.translate((getWidth() - 1920f * k) / 2f, 0);
             drawGlass(c, now);
+            c.restore();
             drawOverlays(c, now);
             return;
         }
