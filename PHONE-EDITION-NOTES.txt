@@ -1,0 +1,29 @@
+TV TOWN — PHONE APK SOURCE PATCH (v2 + build workflow)
+
+Standalone-app requirement:
+- MainActivity is a normal launcher activity (MAIN + LAUNCHER only).
+- No HOME intent filter and no LEANBACK_LAUNCHER entry on MainActivity.
+- HomeKeyService and MediaWatch service declarations are removed.
+- The app does not request to become Android's default Home/launcher.
+- App label is Tv Town.
+
+Current phone limitations:
+- Main screen is still designed around a 1920x1080 TV layout.
+- Activities remain landscape because the current layout is not responsive in portrait.
+- HomeView navigation is still primarily DPAD/remote based; direct touch hit-testing is not implemented.
+- This is a standalone-app packaging and launch patch, not a finished phone UX.
+
+Build on GitHub Actions:
+- A manual workflow was added at .github/workflows/build-phone-apk.yml.
+- Upload this source to a repository/fork you control.
+- Open Actions > Build Tv Town Phone APK > Run workflow.
+- Download the artifact named Tv-Town-phone-debug-apk after the run succeeds.
+- This debug APK is for installation/testing; it is not a signed release update.
+
+Local build status:
+- Not built in this environment. Gradle 8.9 distribution could not be downloaded because network DNS access is unavailable.
+- Android SDK is not available in this environment.
+
+Build configuration:
+- JDK 17, Gradle 8.9, Android Gradle Plugin 8.5.2, compileSdk 34.
+- Original project license and attribution files are retained.
