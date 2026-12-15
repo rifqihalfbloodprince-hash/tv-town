@@ -29,6 +29,7 @@ import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.Nullable;
@@ -196,6 +197,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private Paint marqueeP, marqueeSmallP;
     private GlassKit kit;
     private float k = 1;
+    private float touchStartX, touchStartY;
+    private boolean touchTracking;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Work.pool(2);
 
@@ -6585,6 +6588,106 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (wasCovers && !covers) barAt = SystemClock.uptimeMillis();               // the bar comes back
         row = r;
         rowChanged = sweepStart = SystemClock.uptimeMillis();
+    }
+
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (event == null) return false;
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchStartX = event.getX();
+            touchStartY = event.getY();
+            touchTracking = true;
+            touch();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            touchTracking = false;
+            return true;
+        }
+        if (action != MotionEvent.ACTION_UP || !touchTracking) return true;
+        touchTracking = false;
+        float dx = event.getX() - touchStartX;
+        float dy = event.getY() - touchStartY;
+        float threshold = Math.max(36f * k, 24f);
+        if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+            int key = Math.abs(dx) > Math.abs(dy)
+                    ? (dx < 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT)
+                    : (dy < 0 ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP);
+            if (listAll == 0 && (sheet == null || !sheet.open) && (picker == null || !picker.open)
+                    && info == null && !allAppsOpen && inputs == null) {
+                glassKey(key);
+                invalidate();
+            } else {
+                onKeyDown(key, new KeyEvent(KeyEvent.ACTION_DOWN, key));
+            }
+            return true;
+        }
+
+        float x = event.getX() - (getWidth() - 1920f * k) / 2f;
+        float y = event.getY();
+        if (listAll != 0 || (sheet != null && sheet.open) || (picker != null && picker.open)
+                || info != null || allAppsOpen || inputs != null) {
+            onKeyDown(KeyEvent.KEYCODE_DPAD_CENTER, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+            invalidate();
+            return true;
+        }
+
+        // Top search and quick controls.
+        if (gr(SEARCH_X, TOP_Y, SEARCH_W, TOP_H).contains(x, y)) {
+            setRow(Row.TOP); navSel = 0; select(); invalidate(); return true;
+        }
+        for (int i = 0; i < 4; i++) {
+            RectF hit = gr(topIconX(i), TOP_Y, TOP_ICON, TOP_H);
+            if (hit.contains(x, y)) {
+                setRow(Row.TOP);
+                navSel = i;
+                select();
+                invalidate();
+                return true;
+            }
+        }
+
+        // App dock: hit-test the actual visible cells, then open the tapped app.
+        int[] slots = appSlots();
+        for (int i = 0; i < slots.length; i++) {
+            if (dockCell(i).contains(x, y)) {
+                setRow(Row.APPS);
+                setFront(slots[i]);
+                select();
+                invalidate();
+                return true;
+            }
+        }
+        // Home shortcuts along the bottom dock.
+        for (int id : tilesOn()) {
+            if (homeTile(id).contains(x, y)) {
+                setRow(Row.RANDOM);
+                randSel = id;
+                select();
+                invalidate();
+                return true;
+            }
+        }
+
+        // Featured title actions.
+        if (x >= 60 * k && x <= 760 * k && y >= 760 * k && y < DOCK_TOP * k) {
+            setRow(Row.ACTIONS);
+            actSel = x < 420 * k ? 0 : 1;
+            select();
+            invalidate();
+            return true;
+        }
+
+        // Tap the upper/central hero area to focus the featured actions.
+        if (y < DOCK_TOP * k) {
+            setRow(Row.ACTIONS);
+            actSel = 0;
+            invalidate();
+            return true;
+        }
+        return true;
     }
 
     @Override
